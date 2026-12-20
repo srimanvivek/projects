@@ -36,6 +36,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans",
 @keyframes glide{to{transform:translate(calc(100vw + 20px),-40px)}}
 .bl{animation:blink 1.2s infinite}
 
+#floorc{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
 .stage{position:fixed;inset:0;z-index:1;perspective:900px;perspective-origin:50% 46%;overflow:hidden}
 .world{position:absolute;inset:0;transform-style:preserve-3d}
 .hz{position:fixed;left:0;right:0;top:39%;height:13%;z-index:1;pointer-events:none;background:linear-gradient(transparent,rgba(95,170,230,.13),transparent)}
@@ -219,7 +220,7 @@ h2.t{margin:0 0 10px;font:600 clamp(1.5rem,2.6vw,2rem)/1.1 var(--head);letter-sp
 .rm .world{position:static;transform:none!important}
 .rm .it{position:relative;left:auto;top:auto;transform:none!important;opacity:1!important;visibility:visible!important;margin:26px auto}
 .rm .gcard{position:relative;margin:14px auto}
-.rm .floor,.rm .deco,.rm .hz,.rm .lbl,.rm .tele,.rm .radar,.rm .pad,.rm .mote,.rm .iss,.rm .craft,.rm .sat,.rm .beam,.rm .flare,.rm .scan{display:none}
+.rm #floorc,.rm .floor,.rm .deco,.rm .hz,.rm .lbl,.rm .tele,.rm .radar,.rm .pad,.rm .mote,.rm .iss,.rm .craft,.rm .sat,.rm .beam,.rm .flare,.rm .scan{display:none}
 .rm .deep *{animation:none!important}
 .rm .body{opacity:1!important;transform:none!important}
 .rm .w{opacity:1;transform:none;filter:none}
@@ -235,8 +236,8 @@ h2.t{margin:0 0 10px;font:600 clamp(1.5rem,2.6vw,2rem)/1.1 var(--head);letter-sp
 <div class="sky"></div>
 <canvas id="stars" aria-hidden="true"></canvas>
 <div class="deep" id="deep" aria-hidden="true"></div>
+<canvas id="floorc" aria-hidden="true"></canvas>
 <div class="stage"><div class="world" id="world"></div></div>
-<div class="haze"></div>
 <div class="hz"></div>
 <div class="toast" id="toast" role="status"></div>
 <section class="hero" id="hero">
@@ -322,7 +323,7 @@ const LITE={on:false,user:false};
  LITE.on=hash==="lite"||pref==="1"||(!LITE.user&&((navigator.hardwareConcurrency||8)<=2||(navigator.deviceMemory||8)<=2));
  if(LITE.on)document.documentElement.classList.add("lite");}
 function toast(msg){const t=document.getElementById("toast");t.textContent=msg;t.classList.add("on");setTimeout(()=>t.classList.remove("on"),6500);}
-function applyLite(v,save){LITE.on=v;document.documentElement.classList.toggle("lite",v);if(save){LITE.user=true;try{localStorage.setItem("vr-lite",v?"1":"0")}catch(e){}}const b=document.getElementById("litebtn");if(b)b.lastChild.textContent=v?"Lite mode: on":"Lite mode: off";if(typeof targets==="function"&&ready&&scrollY<H*.7)targets();}
+function applyLite(v,save){LITE.on=v;floorDirty=true;document.documentElement.classList.toggle("lite",v);if(save){LITE.user=true;try{localStorage.setItem("vr-lite",v?"1":"0")}catch(e){}}const b=document.getElementById("litebtn");if(b)b.lastChild.textContent=v?"Lite mode: on":"Lite mode: off";if(typeof targets==="function"&&ready&&scrollY<H*.7)targets();}
 const world=$("world"),hero=$("hero"),pw=$("pw"),photo=$("photo"),scan=$("scan"),pc=$("pc").getContext("2d");
 let W,H,m,FY,items=[],motes=[],floor,PT=[],mx=-999,my=-999,uCur=0,px=0,py=0,AR=.562,ready=false;
 const cam={x:0,y:0,z:0,yaw:0,roll:0};
@@ -369,8 +370,7 @@ function padSpot(k,x,z,w){const a=mk("padc deco",null,{mode:"lie",st:k,x,z});sz(
 function cardItem(k,s,html,x,z,rot,w,kind){const c=mk("card",html,{st:k,x,z,rot,card:true,s,kind,pulse:true});c.el.style.width=w+"px";c.el.style.setProperty("--mh",Math.round(H*(m?.62:.68))+"px");c.body=c.el.querySelector(".body");return c;}
 function build(){
  world.innerHTML="";items=[];motes=[];
- floor=document.createElement("div");floor.className="floor";world.appendChild(floor);
- const CW=m?Math.min(W*.9,360):Math.min(430,W*.34),GH=Math.min(520,H*.7),GW=Math.min(GH*AR+12,W*.26);
+  const CW=m?Math.min(W*.9,360):Math.min(430,W*.34),GH=Math.min(520,H*.7),GW=Math.min(GH*AR+12,W*.26);
  ST.forEach((s,k)=>{
   if(s.kind==="intro"){
    const D=Math.min(H*.58,520);
@@ -405,7 +405,7 @@ function place(it){
  else if(it.mode==="float")t=`translate3d(${x}px,${FY+it.y}px,${z}px) translate(-50%,-50%)`;
  if(t)it.el.style.transform=t;
 }
-function layout(){W=innerWidth;H=innerHeight;m=W<=820;FY=H*.29;build();items.forEach(place);fl="";phRect=null;$("stars").width=W;$("stars").height=H;}
+function layout(){W=innerWidth;H=innerHeight;m=W<=820;FY=H*.29;build();items.forEach(place);fl="";phRect=null;floorDirty=true;$("floorc").width=W;$("floorc").height=H;$("stars").width=W;$("stars").height=H;}
 
 function camAt(s){
  const k=Math.min(Math.floor(s),NS-2),t=s-k,e=sm((t-.1)/.8),a=ST[k],b=ST[k+1],dir=k%2?-1:1,sw=Math.sin(Math.PI*e);
@@ -447,6 +447,33 @@ function drawParticles(t,now){
 }
 addEventListener("pointermove",e=>{mx=e.clientX;my=e.clientY;px=(e.clientX/innerWidth-.5)*2;py=(e.clientY/innerHeight-.5)*2;});
 
+/* ---------- ground: drawn with a few lines (cheap), same camera as the 3D scene ---------- */
+const fc=$("floorc"),fcx=fc.getContext("2d");let floorDirty=true;
+function drawFloor(){
+ const tl=LITE.on?0:1,A=(-py*1.1*tl)*Math.PI/180,B=(cam.yaw+px*1.5*tl)*Math.PI/180,R=cam.roll*Math.PI/180;
+ const ca=Math.cos(A),sa=Math.sin(A),cb=Math.cos(B),sb=Math.sin(B),cr=Math.cos(R),sr=Math.sin(R),ox=W/2,oy=H*.46;
+ const pr=(X,Z)=>{const x=X-cam.x,y=FY-cam.y,z=Z-cam.z,x1=x*cb+z*sb,z1=-x*sb+z*cb,y2=y*ca-z1*sa,z2=y*sa+z1*ca,x3=x1*cr-y2*sr,y3=x1*sr+y2*cr,den=1-z2/900;return den<.12?null:[ox+(W/2+x3-ox)/den,oy+(H/2+y3-oy)/den,den];};
+ fcx.clearRect(0,0,W,H);
+ const hp=pr(cam.x,cam.z-60000),hy=hp?hp[1]:oy,tn=Math.tan(R),yl=hy-ox*tn,yr=hy+(W-ox)*tn;
+ const g=fcx.createLinearGradient(0,Math.min(yl,yr),0,H);g.addColorStop(0,"#10141c");g.addColorStop(.3,"#252a35");g.addColorStop(1,"#373d4b");
+ fcx.fillStyle=g;fcx.beginPath();fcx.moveTo(0,yl);fcx.lineTo(W,yr);fcx.lineTo(W,H);fcx.lineTo(0,H);fcx.closePath();fcx.fill();
+ if(!LITE.on){
+  const T=2400;
+  for(let tx=Math.floor((cam.x-2400)/T);tx<=Math.floor((cam.x+2400)/T);tx++)for(let tz=Math.floor((cam.z-3800)/T);tz<=Math.floor(cam.z/T);tz++)for(let i=0;i<3;i++){
+   const sd=tx*73+tz*131+i*17,X=tx*T+rnd(sd)*T,Z=tz*T+rnd(sd+5)*T,rr=50+rnd(sd+9)*90;
+   const c=pr(X,Z),l=pr(X-rr,Z),r2=pr(X+rr,Z),f=pr(X,Z-rr),n=pr(X,Z+rr);if(!c||!l||!r2||!f||!n||c[2]>7)continue;
+   const rx=Math.abs(r2[0]-l[0])/2,ry=Math.abs(n[1]-f[1])/2;if(rx<1.5||ry<.6)continue;
+   fcx.beginPath();fcx.ellipse(c[0],c[1],rx,ry,R,0,6.2832);fcx.fillStyle="rgba(0,0,0,.34)";fcx.fill();fcx.strokeStyle="rgba(190,205,230,.13)";fcx.lineWidth=1.5;fcx.stroke();
+  }
+ }
+ const G=300,paths=[new Path2D(),new Path2D(),new Path2D(),new Path2D()],al=[.22,.14,.08,.035];
+ const bk=d=>d<2.2?0:d<3.5?1:d<5?2:3;
+ const zs=cam.z-340,ze=cam.z-3600;
+ for(let X=Math.ceil((cam.x-2400)/G)*G;X<=cam.x+2400;X+=G){let prev=pr(X,zs);for(let Z=zs-G+((Math.ceil(zs/G)*G-zs)%G);Z>=ze;Z-=G){const q=pr(X,Z);if(prev&&q){const P=paths[bk(q[2])];P.moveTo(prev[0],prev[1]);P.lineTo(q[0],q[1]);}prev=q;}}
+ for(let Z=Math.floor(zs/G)*G;Z>=ze;Z-=G){const a=pr(cam.x-2400,Z),b=pr(cam.x+2400,Z);if(a&&b){const P=paths[bk((a[2]+b[2])/2)];P.moveTo(a[0],a[1]);P.lineTo(b[0],b[1]);}}
+ fcx.lineWidth=1.4;fcx.strokeStyle="#5fe3ff";
+ paths.forEach((P,i)=>{fcx.globalAlpha=al[i];fcx.stroke(P);});fcx.globalAlpha=1;
+}
 /* ---------- stars, shooting star, radar ---------- */
 const sx=$("stars").getContext("2d"),STARS=Array.from({length:200},()=>({x:Math.random(),y:Math.random()*.62,z:Math.random(),tw:Math.random()*6}));
 let shoot=null;
@@ -589,10 +616,8 @@ function loop(now){
  else if(hero.style.visibility!=="hidden")hero.style.visibility="hidden";
  camAt(s);
  const tl=LITE.on?0:1,ws=`rotateZ(${cam.roll.toFixed(2)}deg) rotateX(${(-py*1.1*tl).toFixed(2)}deg) rotateY(${(cam.yaw+px*1.5*tl).toFixed(2)}deg) translate3d(${(-cam.x).toFixed(1)}px,${(-cam.y).toFixed(1)}px,${(-cam.z).toFixed(1)}px)`;
- if(ws!==worldStr){worldStr=ws;world.style.transform=ws;}
- const T=2400,fx=Math.round(cam.x/T)*T,fz=Math.round((cam.z-1500)/T)*T,key=fx+","+fz;
- if(key!==fl){fl=key;floor.style.transform=`translate3d(${fx}px,${FY}px,${fz}px) rotateX(90deg) translate(-50%,-50%)`;}
- const g0=sm((sy-H*.45)/(H*.35));
+ if(ws!==worldStr||floorDirty){worldStr=ws;world.style.transform=ws;floorDirty=false;drawFloor();}
+  const g0=sm((sy-H*.45)/(H*.35));
  let best=0,bd=9;
  for(let k=0;k<NS;k++){const d=Math.abs(s-k);if(d<bd){bd=d;best=k;}}
  for(let i=0;i<items.length;i++){
